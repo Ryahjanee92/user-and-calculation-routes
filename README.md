@@ -262,3 +262,81 @@ Then submit the GitHub repository link as instructed.
 - [Python Downloads](https://www.python.org/downloads/)
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 - [GitHub SSH Setup Guide](https://docs.github.com/en/authentication/connecting-to-github-with-ssh)
+
+## API Examples
+
+Quick examples to exercise the API once the server is running at `http://127.0.0.1:8000`.
+
+1) Register a user
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/users/register \
+   -H "Content-Type: application/json" \
+   -d '{
+      "first_name":"Alice",
+      "last_name":"Smith",
+      "email":"alice@example.com",
+      "username":"alicesmith",
+      "password":"SecurePass123!",
+      "confirm_password":"SecurePass123!"
+   }'
+```
+
+Expected: HTTP 201 with a JSON `UserResponse` object (contains `id`, `username`, `email`, timestamps, flags).
+
+2) Login and get tokens
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/users/login \
+   -H "Content-Type: application/json" \
+   -d '{"username":"alicesmith","password":"SecurePass123!"}'
+```
+
+Expected: HTTP 200 with `access_token`, `refresh_token`, `expires_at` and user metadata.
+
+3) Create a calculation (authenticated)
+
+```bash
+TOKEN="<access_token>"
+curl -s -X POST http://127.0.0.1:8000/calculations \
+   -H "Content-Type: application/json" \
+   -H "Authorization: Bearer $TOKEN" \
+   -d '{"type":"addition","inputs":[10.5,3,2],"user_id":"ignored"}'
+```
+
+Expected: HTTP 201 with `CalculationResponse` including computed `result`.
+
+4) List / Read / Update / Delete
+
+List:
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8000/calculations
+```
+
+Read:
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8000/calculations/<calculation-id>
+```
+
+Update (PUT or PATCH):
+```bash
+curl -s -X PUT http://127.0.0.1:8000/calculations/<calculation-id> \
+   -H "Content-Type: application/json" \
+   -H "Authorization: Bearer $TOKEN" \
+   -d '{"inputs":[5,6]}'
+```
+
+Delete:
+```bash
+curl -s -X DELETE http://127.0.0.1:8000/calculations/<calculation-id> \
+   -H "Authorization: Bearer $TOKEN"
+```
+
+5) OpenAPI docs
+
+Visit `http://127.0.0.1:8000/docs` (Swagger UI) or `http://127.0.0.1:8000/redoc` to explore and exercise endpoints interactively.
+
+Notes:
+- The server will ignore any `user_id` client sends when creating calculations and will assign the authenticated user's id.
+- If you run with Docker Compose, use `docker compose up -d db` then `docker compose run --rm web uvicorn app.main:app --host 0.0.0.0 --port 8000` or run the full compose stack.
+

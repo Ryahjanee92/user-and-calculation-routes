@@ -95,6 +95,69 @@ def login_json(user_login: UserLogin, db: Session = Depends(get_db)):
         is_verified=user.is_verified
     )
 
+
+# ------------------------------------------------------------------------------
+# Backwards-compatible /users endpoints (aliases)
+# ------------------------------------------------------------------------------
+@app.post(
+    "/users/register",
+    response_model=UserResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["users"],
+)
+def users_register(user_create: UserCreate, db: Session = Depends(get_db)):
+    """Alias for `/auth/register` using `UserCreate` schema."""
+    # Reuse register logic above (same behavior)
+    user_data = user_create.dict(exclude={"confirm_password"})
+    try:
+        user = User.register(db, user_data)
+        db.commit()
+        db.refresh(user)
+        return user
+    except ValueError as e:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@app.post(
+    "/users/login",
+    response_model=TokenResponse,
+    tags=["users"],
+)
+def users_login(user_login: UserLogin, db: Session = Depends(get_db)):
+    """Alias for `/auth/login` (JSON body). Returns access + refresh tokens."""
+    auth_result = User.authenticate(db, user_login.username, user_login.password)
+    if auth_result is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid username or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    user = auth_result["user"]
+    db.commit()  # Commit the last_login update
+
+    # Ensure expires_at is timezone-aware
+    expires_at = auth_result.get("expires_at")
+    if expires_at and expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    else:
+        expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+
+    return TokenResponse(
+        access_token=auth_result["access_token"],
+        refresh_token=auth_result["refresh_token"],
+        token_type="bearer",
+        expires_at=expires_at,
+        user_id=user.id,
+        username=user.username,
+        email=user.email,
+        first_name=user.first_name,
+        last_name=user.last_name,
+        is_active=user.is_active,
+        is_verified=user.is_verified,
+    )
+
 @app.post("/auth/token", tags=["auth"])
 def login_form(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     """Login with form data for Swagger UI"""
@@ -134,6 +197,7 @@ def create_calculation(
     """
     try:
         # Create the calculation using the factory method.
+        # Ignore any `user_id` supplied by the client and use the authenticated user.
         new_calculation = Calculation.create(
             calculation_type=calculation_data.type,
             user_id=current_user.id,
@@ -181,6 +245,17 @@ def get_calculation(
     if not calculation:
         raise HTTPException(status_code=404, detail="Calculation not found.")
     return calculation
+
+
+@app.patch("/calculations/{calc_id}", response_model=CalculationResponse, tags=["calculations"])
+def patch_calculation(
+    calc_id: str,
+    calculation_update: CalculationUpdate,
+    current_user = Depends(get_current_active_user),
+    db: Session = Depends(get_db)
+):
+    """Partial update (PATCH) -- delegates to the same logic as PUT."""
+    return update_calculation(calc_id, calculation_update, current_user, db)
 
 # Edit / Update a Calculation
 @app.put("/calculations/{calc_id}", response_model=CalculationResponse, tags=["calculations"])

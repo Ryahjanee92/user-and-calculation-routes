@@ -149,8 +149,7 @@ def test_create_calculation_addition(base_url: str):
     url = f"{base_url}/calculations"
     payload = {
         "type": "addition",
-        "inputs": [10.5, 3, 2],
-        "user_id": "ignored"
+        "inputs": [10.5, 3, 2]
     }
     response = requests.post(url, json=payload, headers=headers)
     assert response.status_code == 201, f"Addition calculation creation failed: {response.text}"
@@ -172,8 +171,7 @@ def test_create_calculation_subtraction(base_url: str):
     url = f"{base_url}/calculations"
     payload = {
         "type": "subtraction",
-        "inputs": [10, 3, 2],
-        "user_id": "ignored"
+        "inputs": [10, 3, 2]
     }
     response = requests.post(url, json=payload, headers=headers)
     assert response.status_code == 201, f"Subtraction calculation creation failed: {response.text}"
@@ -196,8 +194,7 @@ def test_create_calculation_multiplication(base_url: str):
     url = f"{base_url}/calculations"
     payload = {
         "type": "multiplication",
-        "inputs": [2, 3, 4],
-        "user_id": "ignored"
+        "inputs": [2, 3, 4]
     }
     response = requests.post(url, json=payload, headers=headers)
     assert response.status_code == 201, f"Multiplication calculation creation failed: {response.text}"
@@ -220,8 +217,7 @@ def test_create_calculation_division(base_url: str):
     url = f"{base_url}/calculations"
     payload = {
         "type": "division",
-        "inputs": [100, 2, 5],
-        "user_id": "ignored"
+        "inputs": [100, 2, 5]
     }
     response = requests.post(url, json=payload, headers=headers)
     assert response.status_code == 201, f"Division calculation creation failed: {response.text}"
@@ -246,8 +242,7 @@ def test_list_get_update_delete_calculation(base_url: str):
     create_url = f"{base_url}/calculations"
     payload = {
         "type": "multiplication",
-        "inputs": [3, 4],
-        "user_id": "ignored"
+        "inputs": [3, 4]
     }
     create_response = requests.post(create_url, json=payload, headers=headers)
     assert create_response.status_code == 201, f"Calculation creation failed: {create_response.text}"

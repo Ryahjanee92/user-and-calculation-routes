@@ -26,8 +26,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy application code
 COPY . .
 
-# Ensure correct ownership
-RUN chown -R appuser:appgroup /app
+# Ensure correct ownership and create .coverage file writable directory
+RUN chown -R appuser:appgroup /app && \
+    chmod -R 755 /app
 
 # Switch to non-root user
 USER appuser
